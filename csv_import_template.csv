@@ -1,3 +1,3 @@
-name,sys,id,ver,approval,approved,result,date
-重组蛋白疫苗检验系统测试记录,LIMS,CSV-LIMS-TR-010,1.0,已批准,2026-11-01,通过,2026-11-02
-疫苗生产批记录权限测试,MES,CSV-MES-TR-011,1.0,审批中,,待执行,
+name,docType,sys,id,ver,approval,approved,result,date,relatedPlanId,reqRefs,testCaseId,expected,actual,deviation
+重组蛋白疫苗检验系统测试记录,测试记录,LIMS,CSV-LIMS-TR-010,1.0,已批准,2026-11-01,通过,2026-11-02,CSV-LIMS-TP-010,"URS-001,URS-002",TC-010,按批准权限复核检验结果,结果与审计追踪符合预期,
+疫苗生产批记录权限测试,测试记录,MES,CSV-MES-TR-011,1.0,审批中,,待执行,,CSV-MES-TP-012,URS-003,TC-011,按方案检查生产批记录权限,待执行,
