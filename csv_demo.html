@@ -17,8 +17,16 @@ const seed=[
 {name:'重组蛋白效价检验功能测试记录',sys:'QMS',id:'CSV-QMS-TR-005',ver:'1.0',approval:'已批准',approved:'2026-10-24',result:'通过',date:'2026-10-23'},
 {name:'疫苗冷链仓储备份恢复测试报告',sys:'WMS',id:'CSV-WMS-BR-006',ver:'1.0',approval:'未提交',approved:'',result:'未记录',date:''},
 {name:'生产批记录权限测试记录',sys:'LIMS',id:'CSV-LIMS-TR-007',ver:'1.0',approval:'已批准',approved:'2026-10-26',result:'失败',date:'2026-10-27',deviation:'DEV-026'},
-{name:'疫苗项目验证总结报告',sys:'MES',id:'CSV-MES-SR-008',ver:'1.0',approval:'已批准',approved:'2026-10-28',result:'通过',date:'2026-10-30'}];let docs=JSON.parse(localStorage.getItem('csvDemoDocs')||'null')||JSON.parse(JSON.stringify(seed));
-let events=JSON.parse(localStorage.getItem('csvDemoEvents')||'null')||[{type:'偏差',id:'DEV-026',sys:'LIMS',desc:'权限测试未通过：角色权限与预期不一致；需调查原因并复测。',owner:'王工',status:'调查中'},{type:'变更',id:'CHG-011',sys:'QMS',desc:'小版本升级申请；评估接口、权限与回归测试范围。',owner:'陈工',status:'待评估'}];
+{name:'疫苗项目验证总结报告',sys:'MES',id:'CSV-MES-SR-008',ver:'1.0',approval:'已批准',approved:'2026-10-28',result:'通过',date:'2026-10-30'}];function readStored(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } }
+const savedDocs = readStored('csvDemoDocs');
+let docs = Array.isArray(savedDocs) && savedDocs.length && savedDocs.every(d => d && typeof d === 'object' && 'name' in d && 'id' in d) ? savedDocs.map(d => ({
+  name: String(d?.name ?? ''), sys: String(d?.sys ?? ''), id: String(d?.id ?? ''), ver: String(d?.ver ?? ''),
+  approval: String(d?.approval ?? '未提交'), approved: String(d?.approved ?? ''),
+  result: String(d?.result ?? '未记录'), date: String(d?.date ?? ''), deviation: String(d?.deviation ?? '')
+})) : JSON.parse(JSON.stringify(seed));
+const defaultEvents = [{type:'偏差',id:'DEV-026',sys:'LIMS',desc:'权限测试未通过：角色权限与预期不一致；需调查原因并复测。',owner:'王工',status:'调查中'},{type:'变更',id:'CHG-011',sys:'QMS',desc:'小版本升级申请；评估接口、权限与回归测试范围。',owner:'陈工',status:'待评估'}];
+const savedEvents = readStored('csvDemoEvents');
+let events = Array.isArray(savedEvents) ? savedEvents.map(e => ({type:String(e?.type ?? '偏差'),id:String(e?.id ?? ''),sys:String(e?.sys ?? 'MES'),desc:String(e?.desc ?? ''),owner:String(e?.owner ?? '演示用户'),status:String(e?.status ?? '待评估')})) : defaultEvents;
 function issues(d){let a=[];if(!d.id.trim())a.push('缺少文件编号');if(!d.ver.trim())a.push('缺少版本');if(!d.sys.trim())a.push('缺少系统名称');if(d.approval!=='已批准')a.push('审批状态：'+d.approval);if(!d.result||d.result==='未记录')a.push('缺少测试结果');if(d.date&&d.approved&&d.date<d.approved)a.push('测试日期早于审批日期');let dup=docs.filter(x=>d.id&&x.id===d.id).length>1;if(dup)a.push('文件编号重复');if(d.result==='失败'&&!d.deviation)a.push('失败测试未关联偏差编号');return a}
 function render() {
   const query = document.querySelector('#query').value.trim().toLowerCase();
@@ -66,6 +74,8 @@ document.querySelector('#export').onclick=()=>{let bad=docs.flatMap(d=>issues(d)
 document.querySelector('#csvfile').onchange=async e=>{let f=e.target.files[0];if(!f)return;let lines=(await f.text()).replace(/^\ufeff/,'').trim().split(/\r?\n/);let parse=line=>line.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)?.map(x=>x.replace(/,$/,'').replace(/^"|"$/g,'').replaceAll('""','"'))||[];let head=parse(lines.shift());let required=['name','sys','id','ver','approval','approved','result','date'];let parsed=lines.map(line=>{let vals=parse(line),o={};head.forEach((h,i)=>o[h.trim()]=vals[i]||'');return o}).filter(x=>x.name);if(!parsed.length){toast('CSV 无有效数据；列名请用 name,sys,id,ver,approval,approved,result,date');return}docs=parsed.map(x=>Object.fromEntries(required.map(k=>[k,x[k]||''])));localStorage.setItem('csvDemoDocs',JSON.stringify(docs));render();toast(`已导入 ${docs.length} 条虚拟清单并检查`);e.target.value=''};
 window.clearFilters=()=>{document.querySelector('#query').value='';document.querySelector('#filter').value='all';document.querySelector('#system').value='all';render();toast('已显示全部验证文件清单')};function toast(s){let t=document.querySelector('#toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}render();
 </script></body></html>
+
+
 
 
 
