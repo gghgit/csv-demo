@@ -20,7 +20,45 @@ const seed=[
 {name:'疫苗项目验证总结报告',sys:'MES',id:'CSV-MES-SR-008',ver:'1.0',approval:'已批准',approved:'2026-10-28',result:'通过',date:'2026-10-30'}];let docs=JSON.parse(localStorage.getItem('csvDemoDocs')||'null')||JSON.parse(JSON.stringify(seed));
 let events=JSON.parse(localStorage.getItem('csvDemoEvents')||'null')||[{type:'偏差',id:'DEV-026',sys:'LIMS',desc:'权限测试未通过：角色权限与预期不一致；需调查原因并复测。',owner:'王工',status:'调查中'},{type:'变更',id:'CHG-011',sys:'QMS',desc:'小版本升级申请；评估接口、权限与回归测试范围。',owner:'陈工',status:'待评估'}];
 function issues(d){let a=[];if(!d.id.trim())a.push('缺少文件编号');if(!d.ver.trim())a.push('缺少版本');if(!d.sys.trim())a.push('缺少系统名称');if(d.approval!=='已批准')a.push('审批状态：'+d.approval);if(!d.result||d.result==='未记录')a.push('缺少测试结果');if(d.date&&d.approved&&d.date<d.approved)a.push('测试日期早于审批日期');let dup=docs.filter(x=>d.id&&x.id===d.id).length>1;if(dup)a.push('文件编号重复');if(d.result==='失败'&&!d.deviation)a.push('失败测试未关联偏差编号');return a}
-function render(){let q=document.querySelector('#query').value.toLowerCase(),f=document.querySelector('#filter').value,s=document.querySelector('#system').value;let checks=docs.map(d=>({d,issues:issues(d)}));let filtered=checks.filter(x=>(!q||(x.d.name+x.d.id).toLowerCase().includes(q))&&(f==='all'||(f==='issue'?x.issues.length:x.issues.length===0))&&(s==='all'||x.d.sys===s));document.querySelector('#rows').innerHTML=filtered.map(({d,issues:a})=>`<tr><td><span class="doc">${d.name}</span><span class="muted">${d.sys}</span></td><td>${d.id||'<span class="tag bad">未填写</span>'}</td><td>${d.ver||'—'}</td><td><span class="tag ${d.approval==='已批准'?'ok':'bad'}">${d.approval}</span><span class="muted">${d.approved||'无审批日期'}</span></td><td><span class="tag ${d.result==='通过'?'ok':d.result==='失败'?'bad':'warn'}">${d.result}</span><span class="muted">${d.date||'无测试日期'}</span></td><td>${a.length?`<ul class="issue-list">${a.map(v=>`<li>${v}</li>`).join('')}</ul>`:(d.result==='失败'?"<span class="tag warn">失败已跟踪："+d.deviation+"</span>":"<span class="tag ok">✓ 规则通过</span>")}</td><td><button onclick="edit(${docs.indexOf(d)})">编辑</button></td></tr>`).join('')||`<tr><td colspan="7">当前筛选没有匹配记录。<button onclick="clearFilters()">显示全部清单</button></td></tr>`;let flagged=checks.filter(x=>x.issues.length),pass=checks.length-flagged.length,high=checks.filter(x=>x.issues.some(y=>y.includes('审批')||y.includes('测试结果'))).length;document.querySelector('#total').textContent=docs.length;document.querySelector('#passed').textContent=pass;document.querySelector('#flagged').textContent=flagged.length;document.querySelector('#high').textContent=high;document.querySelector('#summaryText').innerHTML=`演示项目：重组蛋白疫苗研发生产；系统覆盖 LIMS（检验数据）、MES（生产批记录）、QMS（质量流程）、WMS（仓储/冷链）。扫描 <b>${docs.length}</b> 条记录，规则通过 <b>${pass}</b> 条，发现 <b>${flagged.length}</b> 条需复核。检查器只提示，不自动判定文件有效性。`;document.querySelector('#events').innerHTML=events.map((e,i)=>`<tr><td>${e.type} / ${e.id}</td><td>${e.sys}</td><td>${e.desc}</td><td>${e.owner}</td><td><select onchange="setEventStatus(${i},this.value)">${['待评估','调查中','整改中','待复测','已关闭'].map(x=>`<option ${x===e.status?'selected':''}>${x}</option>`).join('')}</select></td><td><button onclick="removeEvent(${i})">移除</button></td></tr>`).join('')}
+function render() {
+  const query = document.querySelector('#query').value.trim().toLowerCase();
+  const filter = document.querySelector('#filter').value;
+  const system = document.querySelector('#system').value;
+  const checks = docs.map(d => ({ d, issues: issues(d) }));
+  const filtered = checks.filter(x =>
+    (!query || `${x.d.name}${x.d.id}`.toLowerCase().includes(query)) &&
+    (filter === 'all' || (filter === 'issue' ? x.issues.length > 0 : x.issues.length === 0)) &&
+    (system === 'all' || x.d.sys === system)
+  );
+
+  const rows = filtered.map(({ d, issues: problems }) => {
+    const resultCell = problems.length
+      ? `<ul class="issue-list">${problems.map(problem => `<li>${problem}</li>`).join('')}</ul>`
+      : d.result === '失败'
+        ? `<span class="tag warn">失败已跟踪：${d.deviation || '偏差编号待补充'}</span>`
+        : `<span class="tag ok">✓ 规则通过</span>`;
+    return `<tr>
+      <td><span class="doc">${d.name}</span><span class="muted">${d.sys}</span></td>
+      <td>${d.id || '<span class="tag bad">未填写</span>'}</td>
+      <td>${d.ver || '—'}</td>
+      <td><span class="tag ${d.approval === '已批准' ? 'ok' : 'bad'}">${d.approval}</span><span class="muted">${d.approved || '无审批日期'}</span></td>
+      <td><span class="tag ${d.result === '通过' ? 'ok' : d.result === '失败' ? 'bad' : 'warn'}">${d.result}</span><span class="muted">${d.date || '无测试日期'}</span></td>
+      <td>${resultCell}</td>
+      <td><button onclick="edit(${docs.indexOf(d)})">编辑</button></td>
+    </tr>`;
+  }).join('');
+  document.querySelector('#rows').innerHTML = rows || `<tr><td class="empty" colspan="7">当前筛选没有匹配记录。<button onclick="clearFilters()">显示全部清单</button></td></tr>`;
+
+  const flagged = checks.filter(x => x.issues.length);
+  const passed = checks.length - flagged.length;
+  const high = checks.filter(x => x.issues.some(y => y.includes('审批') || y.includes('测试结果'))).length;
+  document.querySelector('#total').textContent = docs.length;
+  document.querySelector('#passed').textContent = passed;
+  document.querySelector('#flagged').textContent = flagged.length;
+  document.querySelector('#high').textContent = high;
+  document.querySelector('#summaryText').innerHTML = `演示项目：重组蛋白疫苗研发生产；系统覆盖 LIMS（检验数据）、MES（生产批记录）、QMS（质量流程）、WMS（仓储/冷链）。扫描 <b>${docs.length}</b> 条记录，规则通过 <b>${passed}</b> 条，发现 <b>${flagged.length}</b> 条需复核。检查器只提示，不自动判定文件有效性。`;
+  document.querySelector('#events').innerHTML = events.map((e, i) => `<tr><td>${e.type} / ${e.id}</td><td>${e.sys}</td><td>${e.desc}</td><td>${e.owner}</td><td><select onchange="setEventStatus(${i},this.value)">${['待评估', '调查中', '整改中', '待复测', '已关闭'].map(x => `<option ${x === e.status ? 'selected' : ''}>${x}</option>`).join('')}</select></td><td><button onclick="removeEvent(${i})">移除</button></td></tr>`).join('');
+}
 document.querySelectorAll('#query,#filter,#system').forEach(x=>x.addEventListener(x.tagName==='INPUT'?'input':'change',render));document.querySelector('#rerun').onclick=()=>{render();toast('已按当前规则重新检查')};document.querySelector('#reset').onclick=()=>{docs=JSON.parse(JSON.stringify(seed));events=[{type:'偏差',id:'DEV-026',sys:'LIMS',desc:'权限测试未通过：角色权限与预期不一致；需调查原因并复测。',owner:'王工',status:'调查中'},{type:'变更',id:'CHG-011',sys:'QMS',desc:'小版本升级申请；评估接口、权限与回归测试范围。',owner:'陈工',status:'待评估'}];localStorage.removeItem('csvDemoDocs');localStorage.removeItem('csvDemoEvents');render();toast('已恢复虚拟演示数据')};
 const fields=[['name','文件名称','text'],['sys','系统名称','select'],['id','文件编号','text'],['ver','版本','text'],['approval','审批状态','approval'],['approved','审批日期','date'],['result','测试结果','result'],['date','测试日期','date'],['deviation','关联偏差编号（可空）','text']];let editing=-1;function edit(i){editing=i;let d=i<0?{name:'',sys:'LIMS',id:'',ver:'',approval:'未提交',approved:'',result:'未记录',date:'',deviation:''}:docs[i];document.querySelector('#modalTitle').textContent=i<0?'添加模拟文件':'编辑模拟文件';document.querySelector('#form').innerHTML=fields.map(([key,label,type])=>{let opts=type==='select'?['LIMS','MES','QMS','WMS']:type==='approval'?['已批准','审批中','未提交']:type==='result'?['通过','失败','待执行','未记录']:[];return `<label>${label}${opts.length?`<select data-key="${key}">${opts.map(v=>`<option ${d[key]===v?'selected':''}>${v}</option>`).join('')}</select>`:`<input data-key="${key}" type="${type}" value="${d[key]||''}">`}</label>`}).join('');document.querySelector('#modal').classList.add('show')};window.edit=edit;document.querySelector('#add').onclick=()=>edit(-1);function save(){let d={};document.querySelectorAll('#form [data-key]').forEach(x=>d[x.dataset.key]=x.value);if(editing<0)docs.push(d);else docs[editing]=d;localStorage.setItem('csvDemoDocs',JSON.stringify(docs));document.querySelector('#modal').classList.remove('show');render();toast('已保存到本机演示并重新检查')}document.querySelector('#save').onclick=save;document.querySelector('#cancel').onclick=document.querySelector('#close').onclick=()=>document.querySelector('#modal').classList.remove('show');
 document.querySelector('#addEvent').onclick=()=>{let type=prompt('跟踪类型：输入 偏差 或 变更','偏差');if(!type)return;let id=prompt('编号（例如 DEV-027 或 CHG-012）');if(!id)return;let desc=prompt('描述影响及待办事项');if(!desc)return;events.unshift({type:type==='变更'?'变更':'偏差',id,sys:'MES',desc,owner:'演示用户',status:'待评估'});localStorage.setItem('csvDemoEvents',JSON.stringify(events));render()};window.setEventStatus=(i,v)=>{events[i].status=v;localStorage.setItem('csvDemoEvents',JSON.stringify(events))};window.removeEvent=i=>{events.splice(i,1);localStorage.setItem('csvDemoEvents',JSON.stringify(events));render()};
@@ -28,6 +66,7 @@ document.querySelector('#export').onclick=()=>{let bad=docs.flatMap(d=>issues(d)
 document.querySelector('#csvfile').onchange=async e=>{let f=e.target.files[0];if(!f)return;let lines=(await f.text()).replace(/^\ufeff/,'').trim().split(/\r?\n/);let parse=line=>line.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)?.map(x=>x.replace(/,$/,'').replace(/^"|"$/g,'').replaceAll('""','"'))||[];let head=parse(lines.shift());let required=['name','sys','id','ver','approval','approved','result','date'];let parsed=lines.map(line=>{let vals=parse(line),o={};head.forEach((h,i)=>o[h.trim()]=vals[i]||'');return o}).filter(x=>x.name);if(!parsed.length){toast('CSV 无有效数据；列名请用 name,sys,id,ver,approval,approved,result,date');return}docs=parsed.map(x=>Object.fromEntries(required.map(k=>[k,x[k]||''])));localStorage.setItem('csvDemoDocs',JSON.stringify(docs));render();toast(`已导入 ${docs.length} 条虚拟清单并检查`);e.target.value=''};
 window.clearFilters=()=>{document.querySelector('#query').value='';document.querySelector('#filter').value='all';document.querySelector('#system').value='all';render();toast('已显示全部验证文件清单')};function toast(s){let t=document.querySelector('#toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}render();
 </script></body></html>
+
 
 
 
